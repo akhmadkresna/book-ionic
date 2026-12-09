@@ -248,19 +248,120 @@ const PLANE = { id:'plane', name:'Plane', regions: [
   ...[0,1,2,3].map(i => ({ id:'win'+i, d: blob(236 + i*72, 262, 22) })),
 ], lines: [{ d:'M 604 296 Q 640 318 676 290', w:7, after:'body' }] };
 
-const PICTURES = [SEDAN, RACER, TRUCK, BUS, PLANE, ROLL, SODA, ICE];
+// ---- more pictures ----
+const BG = { id:'bg', d:'M 0 0 H 800 V 500 H 0 Z' };
+const FIRE = vehicle('fire', 'Fire truck', [
+  { id:'rear',   d: shape([[80,382],[80,236],[336,232],[344,382]], 20) },
+  { id:'reel',   d: blob(206, 290, 36) }, { id:'reelIn', d: blob(206, 290, 14) },
+  { id:'cab',    d: shape([[340,382],[342,210],[380,170],[520,170],[560,236],[702,246],[726,302],[724,382]], 28) },
+  { id:'window', d: shape([[378,214],[392,192],[498,192],[532,244],[378,244]], 14) },
+  { id:'siren',  d: shape([[418,170],[472,170],[466,148],[424,148]], 6) },
+  { id:'ladder', d: shape([[150,196],[470,166],[476,196],[156,226]], 6) },
+  { id:'eye',    d: blob(698, 302, 19) },
+  ...wheel(1, 200, 402, 60), ...wheel(2, 590, 402, 60),
+], [ ...[0,1,2,3,4].map(i => { const x = 210 + i*55, t = 196 - (x - 150) * .094; return { d:`M ${x} ${f(t)} V ${f(t + 30)}`, w:5, after:'ladder' }; }),
+     dot(704, 302, 10, 'eye'), { d:'M 642 346 Q 674 362 706 344', w:6, after:'eye' }]);
+
+const TRAIN = vehicle('train', 'Train', [
+  { id:'smoke1', d: blob(236, 70, 28) }, { id:'smoke2', d: blob(300, 36, 22) },
+  { id:'chimney',d: shape([[196,210],[196,112],[262,112],[262,210]], 10) },
+  { id:'boiler', d: shape([[108,336],[100,214],[404,208],[424,336]], 42) },
+  { id:'base',   d: rect(88, 330, 530, 52, 14) },
+  { id:'roof',   d: shape([[384,156],[612,156],[596,124],[400,124]], 8) },
+  { id:'cab',    d: rect(398, 150, 196, 232, 22) },
+  { id:'window', d: rect(428, 186, 136, 92, 16) },
+  { id:'wagon',  d: rect(628, 236, 150, 146, 16) },
+  { id:'wagonWin', d: rect(654, 262, 98, 60, 12) },
+  { id:'eye',    d: blob(152, 266, 28) },
+  ...wheel(1, 170, 404, 48), ...wheel(2, 316, 404, 48), ...wheel(3, 506, 404, 58), ...wheel(4, 706, 408, 36),
+], [dot(160, 266, 14, 'eye'), { d:'M 126 312 Q 152 332 180 308', w:7, after:'eye' }, { d:'M 596 356 H 628', w:10 }]);
+
+const ROCKET = { id:'rocket', name:'Rocket', regions: [
+  { id:'space', ...BG },
+  { id:'moon',  d: blob(112, 112, 52) },
+  { id:'planet',d: blob(670, 130, 44) },
+  { id:'finL',  d: shape([[322,300],[226,396],[226,446],[322,402]], 14) },
+  { id:'finR',  d: shape([[478,300],[574,396],[574,446],[478,402]], 14) },
+  { id:'flame', d: shape([[346,404],[400,490],[454,404]], 20) },
+  { id:'flameIn', d: shape([[372,404],[400,458],[428,404]], 12) },
+  { id:'rocket',d: shape([[400,30],[470,118],[490,300],[490,404],[310,404],[310,300],[330,118]], 54) },
+  { id:'band',  d: shape([[314,312],[486,312],[490,348],[310,348]], 6) },
+  { id:'window',d: blob(400, 226, 50) }, { id:'glass', d: blob(400, 226, 28) },
+], lines: [ { d:'M 618 124 Q 670 96 722 128', w:6, after:'planet' }, dot(600,60,12,'space'), dot(250,70,10,'space'), dot(180,250,12,'space'), dot(640,300,10,'space'), dot(700,420,12,'space'), dot(110,400,10,'space'), dot(560,40,9,'space') ] };
+
+const FISH = { id:'fish', name:'Fish', regions: [
+  { id:'water', ...BG },
+  { id:'sand',  d:'M 0 446 Q 200 424 400 440 T 800 432 V 500 H 0 Z' },
+  { id:'weed',  d: shape([[70,450],[62,360],[84,290],[112,360],[124,450]], 22) },
+  { id:'bub1', d: blob(150, 150, 24) }, { id:'bub2', d: blob(112, 92, 15) }, { id:'bub3', d: blob(176, 62, 10) },
+  { id:'tail',  d: shape([[540,250],[694,140],[672,250],[694,360]], 22) },
+  { id:'finTop',d: shape([[320,146],[400,64],[480,146]], 16) },
+  { id:'finLow',d: shape([[370,352],[410,424],[470,352]], 14) },
+  { id:'body',  d: blob(380, 250, 196, 122, 14) },
+  { id:'eye',   d: blob(250, 224, 32) },
+], lines: [ dot(240, 224, 16, 'eye'), { d:'M 196 290 Q 222 312 252 294', w:7, after:'body' }, { d:'M 316 196 Q 346 250 316 304', w:6, after:'body' },
+  { d:'M 400 220 q 24 22 0 48', w:5, after:'body' }, { d:'M 450 210 q 24 22 0 48', w:5, after:'body' }, { d:'M 440 280 q 24 22 0 44', w:5, after:'body' } ] };
+
+const TURTLE = vehicle('turtle', 'Turtle', [
+  { id:'tail',  d: shape([[214,350],[142,360],[214,386]], 8) },
+  { id:'legL',  d: rect(244, 340, 78, 72, 24) }, { id:'legR', d: rect(484, 340, 78, 72, 24) },
+  { id:'head',  d: blob(664, 292, 66, 56) },
+  { id:'shell', d: shape([[206,372],[206,290],[256,196],[400,160],[544,196],[594,290],[594,372]], 52) },
+  { id:'sh1',   d: blob(400, 236, 56, 40) }, { id:'sh2', d: blob(310, 304, 44, 32) }, { id:'sh3', d: blob(490, 304, 44, 32) },
+  { id:'eye',   d: blob(684, 274, 15) },
+], [dot(688, 274, 9, 'eye'), { d:'M 650 318 Q 676 338 706 312', w:7, after:'eye' }]);
+
+const BUTTERFLY = { id:'butterfly', name:'Butterfly', regions: [
+  { id:'sky', ...BG },
+  { id:'wingTL', d: blob(272, 190, 130, 100) }, { id:'wingTR', d: blob(528, 190, 130, 100) },
+  { id:'wingBL', d: blob(296, 338, 94, 78) },  { id:'wingBR', d: blob(504, 338, 94, 78) },
+  { id:'spotTL', d: blob(262, 186, 36) }, { id:'spotTR', d: blob(538, 186, 36) },
+  { id:'spotBL', d: blob(296, 338, 28) }, { id:'spotBR', d: blob(504, 338, 28) },
+  { id:'body',   d: shape([[386,168],[414,168],[420,392],[380,392]], 14) },
+  { id:'head',   d: blob(400, 142, 30) },
+], lines: [ { d:'M 390 114 Q 372 64 336 56', w:6, after:'head' }, { d:'M 410 114 Q 428 64 464 56', w:6, after:'head' },
+  dot(390, 138, 10, 'head'), dot(410, 138, 10, 'head'), { d:'M 388 154 Q 400 164 412 154', w:5, after:'head' } ] };
+
+const FLOWER = vehicle('flower', 'Flower', [
+  { id:'stem',  d: shape([[386,260],[414,260],[418,470],[382,470]], 8) },
+  { id:'leafL', d: shape([[400,410],[318,346],[236,366],[326,432]], 16) },
+  { id:'leafR', d: shape([[400,380],[482,316],[564,336],[474,402]], 16) },
+  ...Array.from({ length: 7 }, (_, i) => { const a = i / 7 * Math.PI * 2 - Math.PI / 2; return { id:'petal'+i, d: blob(f(400 + Math.cos(a) * 90), f(170 + Math.sin(a) * 90), 50) }; }),
+  { id:'center', d: blob(400, 170, 60) },
+], [dot(380, 160, 14, 'center'), dot(420, 160, 14, 'center'), { d:'M 372 190 Q 400 214 428 190', w:7, after:'center' }]);
+
+const HOUSE = vehicle('house', 'House', [
+  { id:'chimney', d: rect(500, 104, 46, 90, 6) },
+  { id:'wall',  d: rect(216, 218, 368, 196, 16) },
+  { id:'roof',  d: shape([[186,236],[400,88],[614,236]], 20) },
+  { id:'door',  d: rect(358, 292, 84, 122, 16) },
+  { id:'win1',  d: rect(248, 262, 74, 74, 10) }, { id:'win2', d: rect(478, 262, 74, 74, 10) },
+  { id:'trunk', d: rect(672, 300, 38, 112, 8) },
+  { id:'crown', d: blob(690, 250, 74, 64) },
+], [dot(424, 360, 12, 'door'), { d:'M 285 262 V 336 M 248 299 H 322', w:5, after:'win1' }, { d:'M 515 262 V 336 M 478 299 H 552', w:5, after:'win2' }]);
+
+const PICTURES = [SEDAN, RACER, TRUCK, FIRE, BUS, TRAIN, PLANE, ROCKET, FISH, TURTLE, BUTTERFLY, FLOWER, HOUSE, ROLL, SODA, ICE];
 PICTURES.forEach(p => { p.regions.forEach(r => r.path = new Path2D(r.d)); p.linePaths = p.lines.map(l => { l = typeof l === 'string' ? { d: l } : l; return { path: new Path2D(l.d), w: l.w || 6, after: l.after || null }; }); });
 
 /* ---------- Crayons: solid, striped and sparkly, like the reference ---------- */
 const CRAYONS = [
-  { id:'red', c:'#ef4444' }, { id:'orange', c:'#f97316' }, { id:'yellow', c:'#facc15' }, { id:'lime', c:'#a3e635' }, { id:'green', c:'#22c55e' },
-  { id:'sky', c:'#38bdf8' }, { id:'blue', c:'#2563eb' }, { id:'purple', c:'#a855f7' }, { id:'pink', c:'#ec4899' }, { id:'brown', c:'#92400e' },
-  { id:'gray', c:'#9ca3af' }, { id:'black', c:'#1f2937' }, { id:'white', c:'#ffffff' },
+  { id:'red', c:'#ef4444' }, { id:'coral', c:'#fb7185' }, { id:'orange', c:'#f97316' }, { id:'gold', c:'#f59e0b' }, { id:'yellow', c:'#facc15' }, { id:'sand', c:'#fde68a' },
+  { id:'peach', c:'#fdba74' }, { id:'lime', c:'#a3e635' }, { id:'green', c:'#22c55e' }, { id:'mint', c:'#86efac' }, { id:'teal', c:'#14b8a6' }, { id:'cyan', c:'#22d3ee' },
+  { id:'sky', c:'#38bdf8' }, { id:'blue', c:'#2563eb' }, { id:'navy', c:'#1e3a8a' }, { id:'lavender', c:'#c4b5fd' }, { id:'purple', c:'#a855f7' }, { id:'pink', c:'#ec4899' },
+  { id:'maroon', c:'#9f1239' }, { id:'brown', c:'#92400e' }, { id:'gray', c:'#9ca3af' }, { id:'black', c:'#1f2937' }, { id:'white', c:'#ffffff' },
   { id:'rainbow', t:'stripe', cols:['#ef4444','#f97316','#facc15','#22c55e','#38bdf8','#a855f7'] },
+  { id:'fire',    t:'stripe', cols:['#ef4444','#f97316','#facc15'] },
   { id:'lemon',   t:'stripe', cols:['#a3e635','#facc15'] },
+  { id:'forest',  t:'stripe', cols:['#166534','#4ade80'] },
   { id:'ocean',   t:'stripe', cols:['#2563eb','#7dd3fc'] },
   { id:'candy',   t:'stripe', cols:['#ec4899','#ffffff'] },
+  { id:'polka',   t:'dots', c:'#facc15', dot:'#ef4444' },
+  { id:'bubblegum', t:'dots', c:'#f9a8d4', dot:'#ffffff' },
+  { id:'mintdots',  t:'dots', c:'#5eead4', dot:'#ffffff' },
+  { id:'chess',   t:'check', cols:['#1f2937','#ffffff'] },
+  { id:'berry',   t:'check', cols:['#a855f7','#f9a8d4'] },
   { id:'magic',   t:'sparkle', c:'#a855f7' }, { id:'star', t:'sparkle', c:'#38bdf8' },
+  { id:'galaxy',  t:'sparkle', c:'#312e81' }, { id:'glitter', t:'sparkle', c:'#f59e0b' }, { id:'rose', t:'sparkle', c:'#f472b6' },
 ];
 const crayonById = id => CRAYONS.find(c => c.id === id);
 const mainColor = cr => cr.c || cr.cols[0];
@@ -272,8 +373,11 @@ function tile(cr, wax) {
     const n = cr.cols.length, B = TILE / n;
     cr.cols.forEach((col, i) => { g.fillStyle = col; for (const d of [0, TILE]) {
       const a = i * B + d, b = (i + 1) * B + d; g.beginPath(); g.moveTo(a, 0); g.lineTo(b, 0); g.lineTo(b - TILE, TILE); g.lineTo(a - TILE, TILE); g.closePath(); g.fill(); } });
+  } else if (cr.t === 'check') {
+    const h = TILE / 2; cr.cols.forEach((col, i) => { g.fillStyle = col; g.fillRect(i * h, 0, h, h); g.fillRect((1 - i) * h, h, h, h); });
   } else {
     g.fillStyle = cr.c; g.fillRect(0, 0, TILE, TILE);
+    if (cr.t === 'dots') { g.fillStyle = cr.dot; for (const [x, y] of [[12, 12], [36, 36]]) { g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); } }
     if (cr.t === 'sparkle') { g.fillStyle = 'rgba(255,255,255,.9)';
       for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(Math.random() * TILE, Math.random() * TILE, 1.2 + Math.random() * 2.2, 0, 7); g.fill(); } }
   }
