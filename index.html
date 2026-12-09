@@ -25,6 +25,16 @@
   .tool:disabled { opacity:.35; }
   .tool[aria-pressed="true"] { background:#fde68a; border-color:#000; }
   .sep { width:70%; height:3px; border-radius:2px; background:rgba(0,0,0,.15); flex:none; }
+  #toast { position:fixed; left:50%; bottom:10px; transform:translate(-50%,20px); background:var(--ink); color:#fff; padding:6px 14px; border-radius:20px; font-size:14px; opacity:0; transition:.25s; pointer-events:none; z-index:5; }
+  #toast.on { opacity:.9; transform:translate(-50%,0); }
+  #menu { position:fixed; inset:0; z-index:8; background:var(--bg); display:none; flex-direction:column; }
+  #menu.open { display:flex; }
+  #menuHead { display:flex; justify-content:flex-end; padding:8px 12px 0; }
+  #grid { flex:1; overflow-y:auto; padding:10px 16px 24px; display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:14px; align-content:start; -webkit-overflow-scrolling:touch; }
+  .card { padding:0; border:5px solid var(--ink); border-radius:20px; background:#fff; overflow:hidden; cursor:pointer; box-shadow:0 5px 0 rgba(0,0,0,.2); }
+  .card:active { transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.2); }
+  .card[aria-current="true"] { border-color:#2563eb; box-shadow:0 0 0 5px #93c5fd; }
+  .card canvas { display:block; width:100%; height:auto; aspect-ratio:8/5; cursor:pointer; }
   #rotate { display:none; position:fixed; inset:0; z-index:10; background:var(--bg); flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center; font-size:20px; }
   #rotate .ph { font-size:90px; animation:turn 2s ease-in-out infinite; }
   @keyframes turn { 0%,25%{transform:rotate(0)} 75%,100%{transform:rotate(-90deg)} }
@@ -38,6 +48,7 @@
     #palette::-webkit-scrollbar, #tools::-webkit-scrollbar { display:none; }
     .swatch { width:min(54px, 14vh); }
     .tool   { width:min(54px, 14vh); font-size:min(26px, 6vh); }
+    #grid { grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); }
   }
   /* Phones/tablets held upright: ask to turn the device */
   @media (orientation:portrait) and (pointer:coarse) {
@@ -48,10 +59,17 @@
 </head>
 <body>
   <div id="rotate"><div class="ph">📱</div><div>Turn your device sideways<br>to color!</div></div>
+  <div id="menu" role="dialog" aria-label="Choose a picture">
+    <div id="menuHead"><button class="tool" id="menuClose" aria-label="Close menu">✖️</button></div>
+    <div id="grid"></div>
+  </div>
+  <div id="toast">Saved ✓</div>
   <div id="app">
     <div id="palette" class="col" role="group" aria-label="Colors"></div>
     <div id="stage"><canvas id="c" aria-label="Coloring canvas: draw or tap a part to color it"></canvas></div>
     <div id="tools" class="col" role="group" aria-label="Tools">
+      <button class="tool" id="menuBtn" aria-label="Choose a picture" title="Pictures">🖼️</button>
+      <div class="sep"></div>
       <button class="tool" id="modeBrush" aria-label="Draw with brush" title="Draw" aria-pressed="true">🖌️</button>
       <button class="tool" id="modeFill"  aria-label="Fill a shape" title="Fill" aria-pressed="false">🪣</button>
       <div class="sep"></div>
@@ -59,7 +77,6 @@
       <button class="tool" id="clear" aria-label="Start over" title="Start over">🗑️</button>
       <button class="tool" id="save" aria-label="Save picture" title="Save picture">💾</button>
       <button class="tool" id="sound" aria-label="Sound" title="Sound" aria-pressed="true">🔊</button>
-      <div id="pictures" class="col" role="tablist" aria-label="Pictures"></div>
     </div>
   </div>
 
@@ -72,8 +89,15 @@ const W = 800, H = 500;
 const circle  = (cx, cy, r)       => `M ${cx-r} ${cy} a ${r} ${r} 0 1 0 ${2*r} 0 a ${r} ${r} 0 1 0 ${-2*r} 0 Z`;
 const ellipse = (cx, cy, rx, ry)  => `M ${cx-rx} ${cy} a ${rx} ${ry} 0 1 0 ${2*rx} 0 a ${rx} ${ry} 0 1 0 ${-2*rx} 0 Z`;
 
-const CAR = {
-  id: 'car', icon: '🚗', name: 'Car',
+const rr = (x, y, w, h, r) => `M ${x+r} ${y} H ${x+w-r} Q ${x+w} ${y} ${x+w} ${y+r} V ${y+h-r} Q ${x+w} ${y+h} ${x+w-r} ${y+h} H ${x+r} Q ${x} ${y+h} ${x} ${y+h-r} V ${y+r} Q ${x} ${y} ${x+r} ${y} Z`;
+const wheel = (n, cx, cy, k = 1) => [
+  { id:'well'+n, d: circle(cx, cy, 64*k), fixed:'#e5e7eb' },
+  { id:'tire'+n, d: circle(cx, cy, 52*k) },
+  { id:'rim'+n,  d: circle(cx, cy, 30*k) },
+  { id:'cap'+n,  d: circle(cx, cy, 10*k) },
+];
+// shared outdoor backdrop for the vehicles
+const SCENE = {
   regions: [
     { id:'sky',    d:'M 0 0 H 800 V 340 H 0 Z' },
     { id:'sun',    d: circle(80, 78, 38) },
@@ -82,72 +106,169 @@ const CAR = {
     { id:'hill1',  d:'M 0 340 V 270 Q 120 190 270 270 Q 340 308 400 340 Z' },
     { id:'hill2',  d:'M 800 340 V 250 Q 700 180 570 262 Q 520 295 480 340 Z' },
     { id:'road',   d:'M 0 340 H 800 V 500 H 0 Z' },
-    // car
-    { id:'cabin',  d:'M 255 285 L 318 200 Q 330 180 352 180 L 498 180 Q 522 180 534 200 L 595 285 Z' },
-    { id:'body',   d:'M 100 330 Q 100 290 140 285 L 660 285 Q 700 290 700 330 L 700 375 Q 700 395 680 395 L 120 395 Q 100 395 100 375 Z' },
-    { id:'stripe', d:'M 101 338 H 699 V 356 H 101 Z' },
-    { id:'winL',   d:'M 283 272 L 332 205 Q 337 198 347 198 L 398 198 L 398 272 Z' },
-    { id:'winR',   d:'M 414 198 L 494 198 Q 504 198 510 205 L 562 272 L 414 272 Z' },
-    { id:'handle', d:'M 430 300 H 470 Q 478 300 478 306 Q 478 312 470 312 H 430 Q 422 312 422 306 Q 422 300 430 300 Z' },
-    { id:'headlight', d: ellipse(674, 314, 20, 14) },
-    { id:'taillight', d: ellipse(126, 314, 16, 14) },
-    { id:'well1',  d: circle(230, 395, 64), fixed:'#e5e7eb' },
-    { id:'well2',  d: circle(570, 395, 64), fixed:'#e5e7eb' },
-    { id:'tire1',  d: circle(230, 395, 52) },
-    { id:'tire2',  d: circle(570, 395, 52) },
-    { id:'rim1',   d: circle(230, 395, 30) },
-    { id:'rim2',   d: circle(570, 395, 30) },
-    { id:'cap1',   d: circle(230, 395, 10) },
-    { id:'cap2',   d: circle(570, 395, 10) },
   ],
-  // decoration lines (not colorable)
   lines: [
-    'M 80 78 m -52 0 h -10', 'M 80 20 v -10', 'M 80 136 v 10', 'M 138 78 h 10',
+    'M 28 78 h -10', 'M 80 20 v -10', 'M 80 136 v 10', 'M 138 78 h 10',
     'M 39 37 l -7 -7', 'M 121 37 l 7 -7', 'M 39 119 l -7 7', 'M 121 119 l 7 7',
-    'M 406 285 V 392',
-    'M 40 440 H 110 M 170 440 H 240 M 300 440 H 370 M 430 440 H 500 M 560 440 H 630 M 690 440 H 760',
+    'M 40 450 H 110 M 170 450 H 240 M 300 450 H 370 M 430 450 H 500 M 560 450 H 630 M 690 450 H 760',
   ],
 };
-const PICTURES = [CAR];
+const vehicle = (id, name, regions, lines = []) => ({ id, name, regions: [...SCENE.regions, ...regions], lines: [...SCENE.lines, ...lines] });
+
+const SEDAN = vehicle('car', 'Car', [
+  { id:'cabin',  d:'M 255 285 L 318 200 Q 330 180 352 180 L 498 180 Q 522 180 534 200 L 595 285 Z' },
+  { id:'body',   d:'M 100 330 Q 100 290 140 285 L 660 285 Q 700 290 700 330 L 700 375 Q 700 395 680 395 L 120 395 Q 100 395 100 375 Z' },
+  { id:'stripe', d:'M 101 338 H 699 V 356 H 101 Z' },
+  { id:'winL',   d:'M 283 272 L 332 205 Q 337 198 347 198 L 398 198 L 398 272 Z' },
+  { id:'winR',   d:'M 414 198 L 494 198 Q 504 198 510 205 L 562 272 L 414 272 Z' },
+  { id:'handle', d: rr(422, 300, 56, 12, 6) },
+  { id:'headlight', d: ellipse(674, 314, 20, 14) },
+  { id:'taillight', d: ellipse(126, 314, 16, 14) },
+  ...wheel(1, 230, 395), ...wheel(2, 570, 395),
+], ['M 406 285 V 392']);
+
+const SPORTS = vehicle('sports', 'Sports car', [
+  { id:'spoilerPost', d: rr(100, 310, 18, 24, 3) },
+  { id:'spoiler', d: rr(66, 292, 116, 20, 8) },
+  { id:'body',   d:'M 80 385 V 350 Q 80 330 105 326 L 240 306 Q 290 252 375 238 L 495 236 Q 575 242 615 292 L 690 312 Q 722 320 722 350 V 385 Q 722 396 710 396 H 92 Q 80 396 80 385 Z' },
+  { id:'stripe', d:'M 81 346 H 721 V 364 H 81 Z' },
+  { id:'window', d:'M 318 292 L 368 256 Q 378 250 392 250 L 490 250 Q 535 254 566 292 Z' },
+  { id:'headlight', d: ellipse(698, 334, 22, 10) },
+  { id:'taillight', d: ellipse(100, 340, 12, 9) },
+  { id:'intake', d: rr(440, 312, 70, 18, 8) },
+  ...wheel(1, 215, 396, .92), ...wheel(2, 595, 396, .92),
+], ['M 400 296 V 392']);
+
+const TRUCK = vehicle('truck', 'Truck', [
+  { id:'box1', d: rr(116, 236, 124, 66, 6) },
+  { id:'box2', d: rr(252, 262, 70, 40, 6) },
+  { id:'bed',  d:'M 80 300 H 328 V 388 H 92 Q 80 388 80 376 Z' },
+  { id:'cab',  d:'M 328 300 V 232 Q 328 214 346 214 H 468 Q 484 214 494 228 L 538 288 L 692 296 Q 716 300 716 324 V 388 H 328 Z' },
+  { id:'window', d:'M 348 234 H 462 Q 470 234 476 242 L 508 288 H 348 Z' },
+  { id:'bumper', d: rr(704, 350, 30, 36, 6) },
+  { id:'headlight', d: ellipse(700, 322, 14, 12) },
+  { id:'handle', d: rr(436, 302, 40, 10, 5) },
+  ...wheel(1, 200, 396, .95), ...wheel(2, 580, 396, .95),
+], ['M 422 290 V 386']);
+
+const BUS = vehicle('bus', 'Bus', [
+  { id:'body', d:'M 62 388 V 214 Q 62 186 90 186 H 686 Q 726 186 736 226 L 744 388 Z' },
+  { id:'stripe', d:'M 63 300 H 742 V 322 H 63 Z' },
+  ...[0,1,2,3,4].map(i => ({ id:'win'+i, d: rr(88 + i*92, 210, 78, 72, 8) })),
+  { id:'door', d: rr(556, 210, 62, 162, 8) },
+  { id:'windshield', d: rr(634, 210, 76, 80, 10) },
+  { id:'headlight', d: ellipse(728, 352, 12, 14) },
+  { id:'taillight', d: ellipse(76, 342, 8, 14) },
+  { id:'bumper', d: rr(54, 372, 696, 22, 10) },
+  ...wheel(1, 210, 396), ...wheel(2, 590, 396),
+]);
+
+// roll: top view, concentric swirl rings + icing blobs
+const ROLL = { id:'roll', name:'Cinnamon roll', regions: [
+  { id:'bg', d:'M 0 0 H 800 V 500 H 0 Z' },
+  { id:'plate',   d: circle(400, 250, 232) },
+  { id:'plateIn', d: circle(400, 250, 194) },
+  { id:'r0', d: circle(400, 250, 152) },
+  { id:'r1', d: circle(400, 250, 124) },
+  { id:'r2', d: circle(400, 250, 98) },
+  { id:'r3', d: circle(400, 250, 74) },
+  { id:'r4', d: circle(400, 250, 50) },
+  { id:'r5', d: circle(400, 250, 26) },
+  { id:'ice1', d: ellipse(345, 195, 36, 21) },
+  { id:'ice2', d: ellipse(445, 208, 32, 19) },
+  { id:'ice3', d: ellipse(400, 298, 42, 23) },
+  { id:'ice4', d: ellipse(326, 282, 26, 16) },
+  { id:'ice5', d: ellipse(474, 290, 28, 17) },
+], lines: [] };
+
+const SODA = { id:'soda', name:'Soda pop', regions: [
+  { id:'bg', d:'M 0 0 H 800 V 500 H 0 Z' },
+  { id:'table', d:'M 0 432 H 800 V 500 H 0 Z' },
+  ...[[200,150,24],[150,265,16],[225,355,20],[610,120,22],[650,245,30],[595,345,16],[700,385,20],[110,110,14],[700,130,12]].map(([x,y,r],i)=>({ id:'bub'+i, d: circle(x,y,r) })),
+  { id:'can',  d:'M 290 135 V 405 Q 290 432 318 432 H 482 Q 510 432 510 405 V 135 Z' },
+  { id:'label', d:'M 291 215 H 509 V 352 H 291 Z' },
+  { id:'logo', d: circle(400, 283, 48) },
+  { id:'logoIn', d: circle(400, 283, 24) },
+  { id:'straw', d:'M 418 128 L 468 44 Q 472 36 482 36 H 540 V 54 H 490 L 438 140 Z' },
+  { id:'lid', d: ellipse(400, 135, 110, 24) },
+  { id:'lidIn', d: ellipse(400, 135, 80, 14) },
+  { id:'tab', d: ellipse(372, 135, 20, 7) },
+], lines: [] };
+
+const ICE = { id:'ice', name:'Ice cream', regions: [
+  { id:'bg', d:'M 0 0 H 800 V 500 H 0 Z' },
+  { id:'cone', d:'M 290 270 L 400 482 L 510 270 Z' },
+  { id:'scoop1', d: circle(400, 205, 100) },
+  { id:'scoop2', d: circle(400, 118, 66) },
+  { id:'cherry', d: circle(400, 46, 22) },
+  ...[[360,215,16,8],[440,190,16,8],[400,245,14,7],[375,110,13,7],[428,126,13,7],[345,160,12,7]].map(([x,y,rx,ry],i)=>({ id:'sp'+i, d: ellipse(x,y,rx,ry) })),
+], lines: [
+  'M 300.5 290 L 447 390', 'M 321.4 330 L 426 430', 'M 342 370 L 405 470',
+  'M 499.5 290 L 353 390', 'M 478.6 330 L 374 430', 'M 458 370 L 395 470',
+] };
+
+const PICTURES = [SEDAN, SPORTS, TRUCK, BUS, ROLL, SODA, ICE];
+PICTURES.forEach(p => { p.regions.forEach(r => r.path = new Path2D(r.d)); p.linePaths = p.lines.map(l => new Path2D(l)); });
 
 /* ---------- State ---------- */
 const PALETTE = ['rainbow','#ef4444','#f97316','#facc15','#22c55e','#38bdf8','#2563eb','#a855f7','#ec4899','#92400e','#1f2937','#ffffff'];
 const BRUSH = 26;                       // chunky brush, easy for small hands
 const $ = s => document.querySelector(s);
 const canvas = $('#c'), ctx = canvas.getContext('2d');
-let picIndex = 0, color = '#ef4444', mode = 'brush', hue = 0, fills = {}, strokes = [], history = [], particles = [], soundOn = true;
+let cur = PICTURES[0], color = '#ef4444', mode = 'brush', hue = 0, fills = {}, strokes = [], history = [], particles = [], soundOn = true;
+const pic = () => cur;
 
-const pic = () => PICTURES[picIndex];
-PICTURES.forEach(p => { p.regions.forEach(r => r.path = new Path2D(r.d)); p.linePaths = p.lines.map(l => new Path2D(l)); });
-
-function save() { try { localStorage.setItem('kc2-' + pic().id, JSON.stringify({ f: fills, s: strokes })); } catch(e){} }
-function load() {
-  fills = {}; strokes = []; history = [];
-  try { const d = JSON.parse(localStorage.getItem('kc2-' + pic().id)); if (d) { fills = d.f || {}; strokes = d.s || []; } } catch(e){}
+/* ---------- Auto-save ----------
+   Every change is written to localStorage right away (and again when the page is hidden/closed),
+   one entry per picture. The last picture opened is remembered too. */
+const KEY = id => 'kc2-' + id;
+function readState(id) { try { const d = JSON.parse(localStorage.getItem(KEY(id))); if (d) return { f: d.f || {}, s: d.s || [] }; } catch(e){} return { f:{}, s:[] }; }
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 900); }
+function save(quiet) {
+  const put = () => localStorage.setItem(KEY(cur.id), JSON.stringify({ f: fills, s: strokes }));
+  try { put(); if (!quiet) toast('Saved ✓'); }
+  catch (e) {                                   // storage full: drop the oldest scribbles and retry
+    try { strokes = strokes.slice(Math.ceil(strokes.length * .2)); put(); } catch (e2) { toast('Could not save'); }
+  }
 }
+function remember() { try { localStorage.setItem('kc-last', cur.id); } catch(e){} }
+function load() { const d = readState(cur.id); fills = d.f; strokes = d.s; history = []; }
 const snapshot = () => { history.push({ f: { ...fills }, s: strokes.slice() }); if (history.length > 40) history.shift(); updateUndo(); };
+function switchTo(p) { if (p === cur) return; save(true); cur = p; remember(); load(); updateUndo(); resize(); }
 
 /* ---------- Drawing ---------- */
-function drawScene(c, scale) {
+function drawPicture(c, scale, p, st) {
   c.setTransform(scale, 0, 0, scale, 0, 0);
   c.clearRect(0, 0, W, H);
   c.lineJoin = c.lineCap = 'round';
   // 1. fills
-  for (const r of pic().regions) { c.fillStyle = r.fixed || fills[r.id] || '#ffffff'; c.fill(r.path); }
+  for (const r of p.regions) { c.fillStyle = r.fixed || st.f[r.id] || '#ffffff'; c.fill(r.path); }
   // 2. free-draw strokes (under the outlines, so the picture lines always stay visible)
-  for (const s of strokes) {
-    c.strokeStyle = s.c; c.lineWidth = s.w; c.beginPath();
-    c.moveTo(s.p[0], s.p[1]);
-    if (s.p.length === 2) c.lineTo(s.p[0] + .01, s.p[1]);
-    for (let i = 2; i < s.p.length; i += 2) c.lineTo(s.p[i], s.p[i + 1]);
-    c.stroke();
+  for (const s of st.s) {
+    c.lineWidth = s.w;
+    if (s.r === undefined) {                      // plain stroke
+      c.strokeStyle = s.c; c.beginPath(); c.moveTo(s.p[0], s.p[1]);
+      if (s.p.length === 2) c.lineTo(s.p[0] + .01, s.p[1]);
+      for (let i = 2; i < s.p.length; i += 2) c.lineTo(s.p[i], s.p[i + 1]);
+      c.stroke();
+    } else {                                      // rainbow stroke: hue shifts along the line
+      if (s.p.length === 2) { c.strokeStyle = `hsl(${s.r},85%,55%)`; c.beginPath(); c.moveTo(s.p[0], s.p[1]); c.lineTo(s.p[0] + .01, s.p[1]); c.stroke(); }
+      for (let i = 2; i < s.p.length; i += 2) {
+        c.strokeStyle = `hsl(${(s.r + i * 3) % 360},85%,55%)`;
+        c.beginPath(); c.moveTo(s.p[i - 2], s.p[i - 1]); c.lineTo(s.p[i], s.p[i + 1]); c.stroke();
+      }
+    }
   }
   // 3. outlines
   c.strokeStyle = '#1f2937'; c.lineWidth = 5;
-  for (const r of pic().regions) c.stroke(r.path);
+  for (const r of p.regions) c.stroke(r.path);
   c.lineWidth = 4;
-  for (const l of pic().linePaths) c.stroke(l);
-  // sparkles
+  for (const l of p.linePaths) c.stroke(l);
+}
+function drawScene(c, scale, withParticles = true) {
+  drawPicture(c, scale, cur, { f: fills, s: strokes });
+  if (!withParticles) return;
   for (const p of particles) {
     c.globalAlpha = Math.max(0, p.life); c.fillStyle = p.color;
     c.save(); c.translate(p.x, p.y); c.rotate(p.rot); star(c, p.size); c.restore();
@@ -210,25 +331,24 @@ canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
   snapshot();
   const rainbow = color === 'rainbow';
-  const st = { c: rainbow ? nextColor() : color, w: BRUSH, p: [Math.round(x), Math.round(y)] };
+  const st = rainbow ? { r: hue, w: BRUSH, p: [Math.round(x), Math.round(y)] } : { c: color, w: BRUSH, p: [Math.round(x), Math.round(y)] };
+  if (rainbow) hue = (hue + 70) % 360;
   strokes.push(st);
-  drawing = { last: [x, y], rainbow };
+  drawing = { last: [x, y], st };
   pop(450 + Math.random() * 300, .08);
   render();
 });
 canvas.addEventListener('pointermove', e => {
   if (!drawing) return;
   const [x, y] = toLogical(e), [lx, ly] = drawing.last;
-  if (Math.hypot(x - lx, y - ly) < 2) return;
-  if (drawing.rainbow) {                       // each little piece gets the next hue -> rainbow trail
-    strokes.push({ c: nextColor(), w: BRUSH, p: [Math.round(lx), Math.round(ly), Math.round(x), Math.round(y)] });
-  } else {
-    strokes[strokes.length - 1].p.push(Math.round(x), Math.round(y));
-  }
+  if (Math.hypot(x - lx, y - ly) < 3) return;
+  drawing.st.p.push(Math.round(x), Math.round(y));
   drawing.last = [x, y];
   render();
 });
 const endStroke = () => { if (drawing) { drawing = null; save(); } };
+window.addEventListener('pagehide', () => save(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
 canvas.addEventListener('pointerup', endStroke);
 canvas.addEventListener('pointercancel', endStroke);
 
@@ -259,16 +379,22 @@ function buildPalette() {
     box.appendChild(b);
   });
 }
-function buildPictures() {
-  if (PICTURES.length < 2) return;
-  const box = $('#pictures');
-  PICTURES.forEach((p, i) => {
-    const b = document.createElement('button'); b.className = 'tool'; b.textContent = p.icon; b.setAttribute('aria-label', p.name);
-    b.setAttribute('aria-pressed', i === picIndex);
-    b.onclick = () => { picIndex = i; load(); box.querySelectorAll('.tool').forEach(s => s.setAttribute('aria-pressed', s === b)); updateUndo(); render(); };
-    box.appendChild(b);
+function openMenu() {
+  const grid = $('#grid'); grid.innerHTML = '';
+  PICTURES.forEach(p => {
+    const b = document.createElement('button'); b.className = 'card'; b.setAttribute('aria-label', p.name); b.setAttribute('aria-current', p === cur);
+    const c = document.createElement('canvas'); c.width = 480; c.height = 300;
+    const st = p === cur ? { f: fills, s: strokes } : readState(p.id);        // thumbnails show your saved drawing
+    drawPicture(c.getContext('2d'), 480 / W, p, st);
+    b.appendChild(c);
+    b.onclick = () => { switchTo(p); closeMenu(); pop(700, .1); };
+    grid.appendChild(b);
   });
+  $('#menu').classList.add('open'); pop(500, .08);
 }
+function closeMenu() { $('#menu').classList.remove('open'); }
+$('#menuBtn').onclick = openMenu;
+$('#menuClose').onclick = closeMenu;
 function updateUndo() { $('#undo').disabled = history.length === 0; }
 function setMode(m) {
   mode = m;
@@ -292,7 +418,8 @@ $('#save').onclick = () => {
 function tryLandscape() { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(()=>{}); } catch(e){} }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
-buildPalette(); buildPictures(); load(); updateUndo(); resize();
+try { const last = localStorage.getItem('kc-last'); cur = PICTURES.find(p => p.id === last) || PICTURES[0]; } catch(e){}
+buildPalette(); load(); updateUndo(); resize();
 </script>
 </body>
 </html>
