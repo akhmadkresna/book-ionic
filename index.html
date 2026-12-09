@@ -12,33 +12,32 @@
   html,body { margin:0; height:100%; background:var(--bg); font-family:"Trebuchet MS","Comic Sans MS",system-ui,sans-serif; color:var(--ink); }
   body { display:flex; justify-content:center; align-items:center; padding:10px; user-select:none; -webkit-user-select:none; overscroll-behavior:none; }
   #app { display:flex; flex-direction:column; align-items:center; gap:10px; }
-  #side { display:flex; flex-direction:column; align-items:center; gap:10px; }
-  h1 { margin:0; font-size:clamp(20px,4vw,30px); letter-spacing:.5px; }
-  #stage { width:min(100vw - 20px, 900px); aspect-ratio:8/5; background:#fff; border:6px solid var(--ink); border-radius:24px; overflow:hidden; box-shadow:0 8px 0 rgba(0,0,0,.15); }
-  canvas { width:100%; height:100%; display:block; touch-action:none; cursor:pointer; }
-  .bar { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width:900px; }
-  .swatch { width:clamp(40px,8vw,56px); aspect-ratio:1; border-radius:50%; border:4px solid var(--ink); cursor:pointer; padding:0; box-shadow:0 4px 0 rgba(0,0,0,.2); transition:transform .1s; font-size:22px; line-height:1; }
+  #stage { order:1; width:min(100vw - 20px, 900px); aspect-ratio:8/5; background:#fff; border:6px solid var(--ink); border-radius:24px; overflow:hidden; box-shadow:0 8px 0 rgba(0,0,0,.15); }
+  canvas { width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; }
+  .col { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width:900px; }
+  #palette { order:2; } #tools { order:3; }
+  .swatch { width:clamp(40px,8vw,56px); aspect-ratio:1; flex:none; border-radius:50%; border:4px solid var(--ink); cursor:pointer; padding:0; box-shadow:0 4px 0 rgba(0,0,0,.2); transition:transform .1s; font-size:22px; line-height:1; }
   .swatch:active { transform:scale(.9); }
-  .swatch[aria-pressed="true"] { transform:translateY(-4px) scale(1.12); border-color:#000; outline:3px solid #fff; box-shadow:0 0 0 6px var(--ink); }
+  .swatch[aria-pressed="true"] { transform:scale(1.12); border-color:#000; outline:3px solid #fff; box-shadow:0 0 0 6px var(--ink); }
   #rainbow { background:conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red); }
-  .tool { width:clamp(44px,9vw,60px); aspect-ratio:1; border-radius:16px; border:4px solid var(--ink); background:#fff; font-size:clamp(20px,4vw,28px); cursor:pointer; box-shadow:0 4px 0 rgba(0,0,0,.2); }
+  .tool { width:clamp(44px,9vw,60px); aspect-ratio:1; flex:none; border-radius:16px; border:4px solid var(--ink); background:#fff; font-size:clamp(20px,4vw,28px); cursor:pointer; box-shadow:0 4px 0 rgba(0,0,0,.2); padding:0; }
   .tool:active { transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.2); }
   .tool:disabled { opacity:.35; }
-  .tool[aria-pressed="true"] { background:#fde68a; }
-  #pictures:empty { display:none; }
+  .tool[aria-pressed="true"] { background:#fde68a; border-color:#000; }
+  .sep { width:70%; height:3px; border-radius:2px; background:rgba(0,0,0,.15); flex:none; }
   #rotate { display:none; position:fixed; inset:0; z-index:10; background:var(--bg); flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center; font-size:20px; }
   #rotate .ph { font-size:90px; animation:turn 2s ease-in-out infinite; }
   @keyframes turn { 0%,25%{transform:rotate(0)} 75%,100%{transform:rotate(-90deg)} }
 
-  /* LANDSCAPE (the default way to play): big canvas on the left, colors + tools on the right */
+  /* LANDSCAPE (default way to play): [colors column] [canvas] [tools column]; both columns scroll */
   @media (orientation:landscape) {
-    #app { flex-direction:row; align-items:center; gap:12px; }
-    #stage { width:min(100vw - 250px, (100dvh - 24px) * 1.6, 1100px); }
-    #side { width:220px; gap:8px; }
-    #side h1 { font-size:20px; }
-    #side .bar { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; justify-items:center; width:100%; }
-    #side .swatch { width:min(48px, 11vh); }
-    #side .tool { width:min(48px, 11vh); font-size:min(24px, 5vh); }
+    #app { flex-direction:row; align-items:stretch; justify-content:center; gap:10px; height:calc(100dvh - 20px); }
+    #stage { order:0; align-self:center; width:min(100vw - 190px, (100dvh - 20px) * 1.6, 1200px); }
+    #palette, #tools { order:0; flex-direction:column; flex-wrap:nowrap; justify-content:flex-start; align-items:center; gap:12px; width:76px; padding:10px 0 24px; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; -webkit-overflow-scrolling:touch; touch-action:pan-y;
+                       -webkit-mask-image:linear-gradient(#000 calc(100% - 26px), transparent); mask-image:linear-gradient(#000 calc(100% - 26px), transparent); }
+    #palette::-webkit-scrollbar, #tools::-webkit-scrollbar { display:none; }
+    .swatch { width:min(54px, 14vh); }
+    .tool   { width:min(54px, 14vh); font-size:min(26px, 6vh); }
   }
   /* Phones/tablets held upright: ask to turn the device */
   @media (orientation:portrait) and (pointer:coarse) {
@@ -50,17 +49,17 @@
 <body>
   <div id="rotate"><div class="ph">📱</div><div>Turn your device sideways<br>to color!</div></div>
   <div id="app">
-    <div id="stage"><canvas id="c" aria-label="Coloring canvas: tap a part to color it"></canvas></div>
-    <div id="side">
-      <h1>🎨 Color the Car!</h1>
-      <div id="pictures" class="bar" role="tablist" aria-label="Pictures"></div>
-      <div id="palette" class="bar" role="group" aria-label="Colors"></div>
-      <div class="bar" role="group" aria-label="Tools">
-        <button class="tool" id="undo" aria-label="Undo" title="Undo">↩️</button>
-        <button class="tool" id="clear" aria-label="Start over" title="Start over">🗑️</button>
-        <button class="tool" id="save" aria-label="Save picture" title="Save picture">💾</button>
-        <button class="tool" id="sound" aria-label="Sound" title="Sound" aria-pressed="true">🔊</button>
-      </div>
+    <div id="palette" class="col" role="group" aria-label="Colors"></div>
+    <div id="stage"><canvas id="c" aria-label="Coloring canvas: draw or tap a part to color it"></canvas></div>
+    <div id="tools" class="col" role="group" aria-label="Tools">
+      <button class="tool" id="modeBrush" aria-label="Draw with brush" title="Draw" aria-pressed="true">🖌️</button>
+      <button class="tool" id="modeFill"  aria-label="Fill a shape" title="Fill" aria-pressed="false">🪣</button>
+      <div class="sep"></div>
+      <button class="tool" id="undo" aria-label="Undo" title="Undo">↩️</button>
+      <button class="tool" id="clear" aria-label="Start over" title="Start over">🗑️</button>
+      <button class="tool" id="save" aria-label="Save picture" title="Save picture">💾</button>
+      <button class="tool" id="sound" aria-label="Sound" title="Sound" aria-pressed="true">🔊</button>
+      <div id="pictures" class="col" role="tablist" aria-label="Pictures"></div>
     </div>
   </div>
 
@@ -112,34 +111,45 @@ const CAR = {
 const PICTURES = [CAR];
 
 /* ---------- State ---------- */
-const PALETTE = ['#ef4444','#f97316','#facc15','#22c55e','#38bdf8','#2563eb','#a855f7','#ec4899','#92400e','#1f2937','#ffffff','rainbow'];
+const PALETTE = ['rainbow','#ef4444','#f97316','#facc15','#22c55e','#38bdf8','#2563eb','#a855f7','#ec4899','#92400e','#1f2937','#ffffff'];
+const BRUSH = 26;                       // chunky brush, easy for small hands
 const $ = s => document.querySelector(s);
 const canvas = $('#c'), ctx = canvas.getContext('2d');
-let picIndex = 0, color = PALETTE[0], hue = 0, fills = {}, history = [], particles = [], soundOn = true;
+let picIndex = 0, color = '#ef4444', mode = 'brush', hue = 0, fills = {}, strokes = [], history = [], particles = [], soundOn = true;
 
 const pic = () => PICTURES[picIndex];
-// Path2D objects are built once per picture
 PICTURES.forEach(p => { p.regions.forEach(r => r.path = new Path2D(r.d)); p.linePaths = p.lines.map(l => new Path2D(l)); });
 
-function save() { try { localStorage.setItem('kc-' + pic().id, JSON.stringify(fills)); } catch(e){} }
-function load() { try { fills = JSON.parse(localStorage.getItem('kc-' + pic().id)) || {}; } catch(e){ fills = {}; } history = []; }
+function save() { try { localStorage.setItem('kc2-' + pic().id, JSON.stringify({ f: fills, s: strokes })); } catch(e){} }
+function load() {
+  fills = {}; strokes = []; history = [];
+  try { const d = JSON.parse(localStorage.getItem('kc2-' + pic().id)); if (d) { fills = d.f || {}; strokes = d.s || []; } } catch(e){}
+}
+const snapshot = () => { history.push({ f: { ...fills }, s: strokes.slice() }); if (history.length > 40) history.shift(); updateUndo(); };
 
 /* ---------- Drawing ---------- */
 function drawScene(c, scale) {
   c.setTransform(scale, 0, 0, scale, 0, 0);
   c.clearRect(0, 0, W, H);
   c.lineJoin = c.lineCap = 'round';
-  c.lineWidth = 5; c.strokeStyle = '#1f2937';
-  for (const r of pic().regions) {
-    c.fillStyle = r.fixed || fills[r.id] || '#ffffff';
-    c.fill(r.path); c.stroke(r.path);
+  // 1. fills
+  for (const r of pic().regions) { c.fillStyle = r.fixed || fills[r.id] || '#ffffff'; c.fill(r.path); }
+  // 2. free-draw strokes (under the outlines, so the picture lines always stay visible)
+  for (const s of strokes) {
+    c.strokeStyle = s.c; c.lineWidth = s.w; c.beginPath();
+    c.moveTo(s.p[0], s.p[1]);
+    if (s.p.length === 2) c.lineTo(s.p[0] + .01, s.p[1]);
+    for (let i = 2; i < s.p.length; i += 2) c.lineTo(s.p[i], s.p[i + 1]);
+    c.stroke();
   }
+  // 3. outlines
+  c.strokeStyle = '#1f2937'; c.lineWidth = 5;
+  for (const r of pic().regions) c.stroke(r.path);
   c.lineWidth = 4;
   for (const l of pic().linePaths) c.stroke(l);
   // sparkles
   for (const p of particles) {
-    c.globalAlpha = Math.max(0, p.life);
-    c.fillStyle = p.color;
+    c.globalAlpha = Math.max(0, p.life); c.fillStyle = p.color;
     c.save(); c.translate(p.x, p.y); c.rotate(p.rot); star(c, p.size); c.restore();
   }
   c.globalAlpha = 1;
@@ -151,6 +161,7 @@ function star(c, s) {
 }
 function resize() {
   const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
+  if (!rect.width) return;
   canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
   render();
 }
@@ -174,32 +185,52 @@ function burst(x, y, col) {
 
 /* ---------- Interaction ---------- */
 function regionAt(x, y) {
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);       // test in logical coords
-  let hit = null;
-  const rs = pic().regions;
-  for (let i = rs.length - 1; i >= 0; i--) {
-    if (ctx.isPointInPath(rs[i].path, x, y)) { hit = rs[i]; break; }
-  }
-  ctx.restore();
-  return hit;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);       // hit-test in logical coords
+  let hit = null; const rs = pic().regions;
+  for (let i = rs.length - 1; i >= 0; i--) if (ctx.isPointInPath(rs[i].path, x, y)) { hit = rs[i]; break; }
+  ctx.restore(); return hit;
 }
+const nextColor = () => { const c = `hsl(${hue}, 85%, 55%)`; hue = (hue + 40) % 360; return c; };
+const toLogical = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+
+let drawing = null;   // {last:[x,y], rainbow:boolean, stroke}
 canvas.addEventListener('pointerdown', e => {
-  e.preventDefault();
-  tryLandscape();
-  const rect = canvas.getBoundingClientRect();
-  const x = (e.clientX - rect.left) / rect.width * W, y = (e.clientY - rect.top) / rect.height * H;
-  const r = regionAt(x, y);
-  if (!r || r.fixed) { pop(200, .05); return; }
-  let col = color;
-  if (color === 'rainbow') { col = `hsl(${hue}, 85%, 55%)`; hue = (hue + 47) % 360; }
-  if (fills[r.id] === col) return;
-  history.push(JSON.stringify(fills));
-  if (history.length > 100) history.shift();
-  fills[r.id] = col;
-  save(); updateUndo();
-  burst(x, y, col.startsWith('hsl') ? col : col);
-  pop(500 + Math.random() * 400);
+  e.preventDefault(); tryLandscape();
+  const [x, y] = toLogical(e);
+  if (mode === 'fill') {
+    const r = regionAt(x, y);
+    if (!r || r.fixed) { pop(200, .05); return; }
+    const col = color === 'rainbow' ? nextColor() : color;
+    if (fills[r.id] === col) return;
+    snapshot(); fills[r.id] = col; save();
+    burst(x, y, col); pop(500 + Math.random() * 400);
+    return;
+  }
+  // brush: start a stroke
+  canvas.setPointerCapture(e.pointerId);
+  snapshot();
+  const rainbow = color === 'rainbow';
+  const st = { c: rainbow ? nextColor() : color, w: BRUSH, p: [Math.round(x), Math.round(y)] };
+  strokes.push(st);
+  drawing = { last: [x, y], rainbow };
+  pop(450 + Math.random() * 300, .08);
+  render();
 });
+canvas.addEventListener('pointermove', e => {
+  if (!drawing) return;
+  const [x, y] = toLogical(e), [lx, ly] = drawing.last;
+  if (Math.hypot(x - lx, y - ly) < 2) return;
+  if (drawing.rainbow) {                       // each little piece gets the next hue -> rainbow trail
+    strokes.push({ c: nextColor(), w: BRUSH, p: [Math.round(lx), Math.round(ly), Math.round(x), Math.round(y)] });
+  } else {
+    strokes[strokes.length - 1].p.push(Math.round(x), Math.round(y));
+  }
+  drawing.last = [x, y];
+  render();
+});
+const endStroke = () => { if (drawing) { drawing = null; save(); } };
+canvas.addEventListener('pointerup', endStroke);
+canvas.addEventListener('pointercancel', endStroke);
 
 /* Sound: tiny synthesized "pop", no audio files needed */
 let actx;
@@ -239,9 +270,15 @@ function buildPictures() {
   });
 }
 function updateUndo() { $('#undo').disabled = history.length === 0; }
-
-$('#undo').onclick = () => { if (history.length) { fills = JSON.parse(history.pop()); save(); updateUndo(); render(); pop(350, .1); } };
-$('#clear').onclick = () => { if (Object.keys(fills).length) { history.push(JSON.stringify(fills)); fills = {}; save(); updateUndo(); render(); pop(250, .1); } };
+function setMode(m) {
+  mode = m;
+  $('#modeBrush').setAttribute('aria-pressed', m === 'brush'); $('#modeFill').setAttribute('aria-pressed', m === 'fill');
+  canvas.style.cursor = m === 'brush' ? 'crosshair' : 'pointer'; pop(600, .08);
+}
+$('#modeBrush').onclick = () => setMode('brush');
+$('#modeFill').onclick  = () => setMode('fill');
+$('#undo').onclick = () => { const h = history.pop(); if (h) { fills = h.f; strokes = h.s; save(); updateUndo(); render(); pop(350, .1); } };
+$('#clear').onclick = () => { if (strokes.length || Object.keys(fills).length) { snapshot(); fills = {}; strokes = []; save(); render(); pop(250, .1); } };
 $('#sound').onclick = e => { soundOn = !soundOn; e.currentTarget.textContent = soundOn ? '🔊' : '🔇'; e.currentTarget.setAttribute('aria-pressed', soundOn); };
 $('#save').onclick = () => {
   const out = document.createElement('canvas'); out.width = W * 2; out.height = H * 2;
