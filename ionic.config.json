@@ -1,7 +1,0 @@
-{
-  "name": "book",
-  "integrations": {
-    "capacitor": {}
-  },
-  "type": "angular"
-}
