@@ -89,126 +89,134 @@ const W = 800, H = 500;
 const circle  = (cx, cy, r)       => `M ${cx-r} ${cy} a ${r} ${r} 0 1 0 ${2*r} 0 a ${r} ${r} 0 1 0 ${-2*r} 0 Z`;
 const ellipse = (cx, cy, rx, ry)  => `M ${cx-rx} ${cy} a ${rx} ${ry} 0 1 0 ${2*rx} 0 a ${rx} ${ry} 0 1 0 ${-2*rx} 0 Z`;
 
-const rr = (x, y, w, h, r) => `M ${x+r} ${y} H ${x+w-r} Q ${x+w} ${y} ${x+w} ${y+r} V ${y+h-r} Q ${x+w} ${y+h} ${x+w-r} ${y+h} H ${x+r} Q ${x} ${y+h} ${x} ${y+h-r} V ${y+r} Q ${x} ${y} ${x+r} ${y} Z`;
-const wheel = (n, cx, cy, k = 1) => [
-  { id:'well'+n, d: circle(cx, cy, 64*k), fixed:'#e5e7eb' },
-  { id:'tire'+n, d: circle(cx, cy, 52*k) },
-  { id:'rim'+n,  d: circle(cx, cy, 30*k) },
-  { id:'cap'+n,  d: circle(cx, cy, 10*k) },
-];
-// shared outdoor backdrop for the vehicles
+/* ---------- Hand-drawn style helpers ----------
+   Shapes are built from a few chunky points with rounded corners and a little deterministic
+   wobble, so everything looks like a big friendly marker drawing instead of a CAD drawing. */
+let seed = 7;
+const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - .5);      // -0.5 .. 0.5, repeatable
+const f = n => Math.round(n * 10) / 10;
+function shape(pts, r = 22, j = 2.5) {                                           // rounded, slightly wobbly polygon
+  const p = pts.map(([x, y]) => [x + R() * j * 2, y + R() * j * 2]), n = p.length;
+  const toward = (a, b, d) => { const dx = b[0]-a[0], dy = b[1]-a[1], L = Math.hypot(dx, dy) || 1, k = Math.min(d, L / 2) / L; return [a[0] + dx*k, a[1] + dy*k]; };
+  const A = p.map((q, i) => toward(q, p[(i + n - 1) % n], r)), B = p.map((q, i) => toward(q, p[(i + 1) % n], r));
+  let d = `M ${f(A[0][0])} ${f(A[0][1])}`;
+  for (let i = 0; i < n; i++) {
+    if (i > 0) d += ` Q ${f((B[i-1][0]+A[i][0])/2 + R()*j*3)} ${f((B[i-1][1]+A[i][1])/2 + R()*j*3)} ${f(A[i][0])} ${f(A[i][1])}`;
+    d += ` Q ${f(p[i][0])} ${f(p[i][1])} ${f(B[i][0])} ${f(B[i][1])}`;
+  }
+  const last = B[n-1];
+  return d + ` Q ${f((last[0]+A[0][0])/2 + R()*j*3)} ${f((last[1]+A[0][1])/2 + R()*j*3)} ${f(A[0][0])} ${f(A[0][1])} Z`;
+}
+function blob(cx, cy, rx, ry = rx, n = 12) {                                     // wobbly circle / oval
+  const p = [];
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, k = 1.05 + R() * .08; p.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); }
+  const mid = (a, b) => [(a[0]+b[0])/2, (a[1]+b[1])/2];
+  let m = mid(p[n-1], p[0]), d = `M ${f(m[0])} ${f(m[1])}`;
+  for (let i = 0; i < n; i++) { const q = mid(p[i], p[(i+1)%n]); d += ` Q ${f(p[i][0])} ${f(p[i][1])} ${f(q[0])} ${f(q[1])}`; }
+  return d + ' Z';
+}
+const dot = (x, y, w = 16) => ({ d: `M ${x} ${y} h 0.1`, w });                   // a dot (eyes)
+const rect = (x, y, w, h, r = 14) => shape([[x,y],[x+w,y],[x+w,y+h],[x,y+h]], r);
+const wheel = (n, cx, cy, r = 58) => [{ id:'tire'+n, d: blob(cx, cy, r) }, { id:'hub'+n, d: blob(cx, cy, r * .42) }];
+
+// simple outdoor backdrop for the vehicles
+const sunRays = Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+  return `M ${f(95 + c*66)} ${f(95 + s*66)} L ${f(95 + c*86)} ${f(95 + s*86)}`; });
 const SCENE = {
   regions: [
-    { id:'sky',    d:'M 0 0 H 800 V 340 H 0 Z' },
-    { id:'sun',    d: circle(80, 78, 38) },
-    { id:'cloud1', d:'M 330 100 Q 308 100 308 82 Q 308 64 332 62 Q 338 40 366 42 Q 390 30 406 52 Q 432 52 434 76 Q 436 100 412 100 Z' },
-    { id:'cloud2', d:'M 560 70 Q 542 70 542 56 Q 542 42 560 40 Q 566 22 588 24 Q 606 16 620 34 Q 642 34 644 52 Q 646 70 628 70 Z' },
-    { id:'hill1',  d:'M 0 340 V 270 Q 120 190 270 270 Q 340 308 400 340 Z' },
-    { id:'hill2',  d:'M 800 340 V 250 Q 700 180 570 262 Q 520 295 480 340 Z' },
-    { id:'road',   d:'M 0 340 H 800 V 500 H 0 Z' },
+    { id:'sky',    d:'M 0 0 H 800 V 500 H 0 Z' },
+    { id:'sun',    d: blob(95, 95, 46) },
+    { id:'cloud',  d:'M 520 118 Q 498 116 504 92 Q 512 68 540 74 Q 548 42 586 48 Q 618 30 640 62 Q 676 58 678 90 Q 682 120 650 120 Z' },
+    { id:'ground', d:'M 0 398 Q 120 378 260 394 Q 420 410 560 390 Q 690 376 800 392 V 500 H 0 Z' },
   ],
-  lines: [
-    'M 28 78 h -10', 'M 80 20 v -10', 'M 80 136 v 10', 'M 138 78 h 10',
-    'M 39 37 l -7 -7', 'M 121 37 l 7 -7', 'M 39 119 l -7 7', 'M 121 119 l 7 7',
-    'M 40 450 H 110 M 170 450 H 240 M 300 450 H 370 M 430 450 H 500 M 560 450 H 630 M 690 450 H 760',
-  ],
+  lines: sunRays,
 };
 const vehicle = (id, name, regions, lines = []) => ({ id, name, regions: [...SCENE.regions, ...regions], lines: [...SCENE.lines, ...lines] });
 
+// 1. chubby bubble car with a happy face
 const SEDAN = vehicle('car', 'Car', [
-  { id:'cabin',  d:'M 255 285 L 318 200 Q 330 180 352 180 L 498 180 Q 522 180 534 200 L 595 285 Z' },
-  { id:'body',   d:'M 100 330 Q 100 290 140 285 L 660 285 Q 700 290 700 330 L 700 375 Q 700 395 680 395 L 120 395 Q 100 395 100 375 Z' },
-  { id:'stripe', d:'M 101 338 H 699 V 356 H 101 Z' },
-  { id:'winL',   d:'M 283 272 L 332 205 Q 337 198 347 198 L 398 198 L 398 272 Z' },
-  { id:'winR',   d:'M 414 198 L 494 198 Q 504 198 510 205 L 562 272 L 414 272 Z' },
-  { id:'handle', d: rr(422, 300, 56, 12, 6) },
-  { id:'headlight', d: ellipse(674, 314, 20, 14) },
-  { id:'taillight', d: ellipse(126, 314, 16, 14) },
-  ...wheel(1, 230, 395), ...wheel(2, 570, 395),
-], ['M 406 285 V 392']);
+  { id:'cabin',  d: shape([[250,250],[262,160],[330,112],[430,108],[520,150],[556,250]], 40) },
+  { id:'body',   d: shape([[100,300],[120,240],[250,222],[560,218],[690,238],[712,300],[705,376],[100,376]], 34) },
+  { id:'window', d: shape([[285,232],[296,172],[340,142],[425,140],[500,165],[522,232]], 26) },
+  { id:'eye',    d: blob(655, 288, 28) },
+  { id:'tail',   d: blob(132, 292, 17) },
+  ...wheel(1, 230, 402), ...wheel(2, 570, 402),
+], [dot(664, 288, 14), { d:'M 626 338 Q 664 366 700 334', w:7 }]);
 
-const SPORTS = vehicle('sports', 'Sports car', [
-  { id:'spoilerPost', d: rr(100, 310, 18, 24, 3) },
-  { id:'spoiler', d: rr(66, 292, 116, 20, 8) },
-  { id:'body',   d:'M 80 385 V 350 Q 80 330 105 326 L 240 306 Q 290 252 375 238 L 495 236 Q 575 242 615 292 L 690 312 Q 722 320 722 350 V 385 Q 722 396 710 396 H 92 Q 80 396 80 385 Z' },
-  { id:'stripe', d:'M 81 346 H 721 V 364 H 81 Z' },
-  { id:'window', d:'M 318 292 L 368 256 Q 378 250 392 250 L 490 250 Q 535 254 566 292 Z' },
-  { id:'headlight', d: ellipse(698, 334, 22, 10) },
-  { id:'taillight', d: ellipse(100, 340, 12, 9) },
-  { id:'intake', d: rr(440, 312, 70, 18, 8) },
-  ...wheel(1, 215, 396, .92), ...wheel(2, 595, 396, .92),
-], ['M 400 296 V 392']);
+// 2. race car with a driver
+const RACER = vehicle('racer', 'Race car', [
+  { id:'wingPost', d: rect(110, 250, 30, 56, 6) },
+  { id:'wing',     d: shape([[66,226],[196,222],[198,252],[68,258]], 9) },
+  { id:'canopy',   d: shape([[325,274],[378,200],[474,198],[528,274]], 30) },
+  { id:'driver',   d: blob(426, 238, 26) },
+  { id:'body',     d: shape([[80,352],[88,302],[220,284],[330,264],[460,264],[640,292],[722,320],[726,362],[714,378],[92,378]], 30) },
+  { id:'badge',    d: blob(400, 326, 36) },
+  { id:'light',    d: blob(694, 338, 14) },
+  ...wheel(1, 205, 398, 56), ...wheel(2, 598, 398, 56),
+], ['M 400 306 V 346', dot(418, 232, 10), dot(436, 232, 10)]);
 
+// 3. pickup truck
 const TRUCK = vehicle('truck', 'Truck', [
-  { id:'box1', d: rr(116, 236, 124, 66, 6) },
-  { id:'box2', d: rr(252, 262, 70, 40, 6) },
-  { id:'bed',  d:'M 80 300 H 328 V 388 H 92 Q 80 388 80 376 Z' },
-  { id:'cab',  d:'M 328 300 V 232 Q 328 214 346 214 H 468 Q 484 214 494 228 L 538 288 L 692 296 Q 716 300 716 324 V 388 H 328 Z' },
-  { id:'window', d:'M 348 234 H 462 Q 470 234 476 242 L 508 288 H 348 Z' },
-  { id:'bumper', d: rr(704, 350, 30, 36, 6) },
-  { id:'headlight', d: ellipse(700, 322, 14, 12) },
-  { id:'handle', d: rr(436, 302, 40, 10, 5) },
-  ...wheel(1, 200, 396, .95), ...wheel(2, 580, 396, .95),
-], ['M 422 290 V 386']);
+  { id:'cargo', d: shape([[105,168],[256,166],[260,264],[108,268]], 16) },
+  { id:'bed',   d: shape([[80,256],[342,252],[344,376],[82,378]], 20) },
+  { id:'cab',   d: shape([[340,376],[342,204],[382,158],[500,158],[556,256],[700,268],[726,312],[724,376]], 28) },
+  { id:'window',d: shape([[374,212],[388,184],[490,184],[530,256],[374,256]], 14) },
+  { id:'eye',   d: blob(697, 318, 19) },
+  ...wheel(1, 200, 400, 60), ...wheel(2, 590, 400, 60),
+], [dot(702, 318, 10), { d:'M 640 346 Q 672 362 704 344', w:6 }]);
 
+// 4. school bus
 const BUS = vehicle('bus', 'Bus', [
-  { id:'body', d:'M 62 388 V 214 Q 62 186 90 186 H 686 Q 726 186 736 226 L 744 388 Z' },
-  { id:'stripe', d:'M 63 300 H 742 V 322 H 63 Z' },
-  ...[0,1,2,3,4].map(i => ({ id:'win'+i, d: rr(88 + i*92, 210, 78, 72, 8) })),
-  { id:'door', d: rr(556, 210, 62, 162, 8) },
-  { id:'windshield', d: rr(634, 210, 76, 80, 10) },
-  { id:'headlight', d: ellipse(728, 352, 12, 14) },
-  { id:'taillight', d: ellipse(76, 342, 8, 14) },
-  { id:'bumper', d: rr(54, 372, 696, 22, 10) },
-  ...wheel(1, 210, 396), ...wheel(2, 590, 396),
+  { id:'body',   d: shape([[70,376],[66,172],[110,130],[670,128],[724,172],[738,376]], 36) },
+  { id:'stripe', d: rect(68, 292, 668, 30, 6) },
+  { id:'win0',   d: rect(96, 172, 110, 82, 18) },
+  { id:'win1',   d: rect(226, 172, 110, 82, 18) },
+  { id:'win2',   d: rect(356, 172, 110, 82, 18) },
+  { id:'door',   d: rect(490, 172, 90, 198, 16) },
+  { id:'windshield', d: shape([[604,172],[690,172],[714,214],[714,256],[604,256]], 16) },
+  { id:'eye',    d: blob(716, 334, 17) },
+  { id:'tail',   d: blob(90, 334, 13) },
+  ...wheel(1, 215, 402, 62), ...wheel(2, 595, 402, 62),
 ]);
 
-// roll: top view, concentric swirl rings + icing blobs
+// 5. cinnamon roll (top view)
 const ROLL = { id:'roll', name:'Cinnamon roll', regions: [
-  { id:'bg', d:'M 0 0 H 800 V 500 H 0 Z' },
-  { id:'plate',   d: circle(400, 250, 232) },
-  { id:'plateIn', d: circle(400, 250, 194) },
-  { id:'r0', d: circle(400, 250, 152) },
-  { id:'r1', d: circle(400, 250, 124) },
-  { id:'r2', d: circle(400, 250, 98) },
-  { id:'r3', d: circle(400, 250, 74) },
-  { id:'r4', d: circle(400, 250, 50) },
-  { id:'r5', d: circle(400, 250, 26) },
-  { id:'ice1', d: ellipse(345, 195, 36, 21) },
-  { id:'ice2', d: ellipse(445, 208, 32, 19) },
-  { id:'ice3', d: ellipse(400, 298, 42, 23) },
-  { id:'ice4', d: ellipse(326, 282, 26, 16) },
-  { id:'ice5', d: ellipse(474, 290, 28, 17) },
+  { id:'bg',    d:'M 0 0 H 800 V 500 H 0 Z' },
+  { id:'plate', d: blob(400, 250, 228, 224, 14) },
+  { id:'roll',  d: blob(400, 250, 168, 164, 14) },
+  { id:'swirl1',d: blob(400, 250, 118, 116, 12) },
+  { id:'swirl2',d: blob(400, 250, 68, 66, 10) },
+  { id:'swirl3',d: blob(400, 250, 28, 27, 8) },
 ], lines: [] };
 
+// 6. soda cup with a straw and a smiley
 const SODA = { id:'soda', name:'Soda pop', regions: [
-  { id:'bg', d:'M 0 0 H 800 V 500 H 0 Z' },
-  { id:'table', d:'M 0 432 H 800 V 500 H 0 Z' },
-  ...[[200,150,24],[150,265,16],[225,355,20],[610,120,22],[650,245,30],[595,345,16],[700,385,20],[110,110,14],[700,130,12]].map(([x,y,r],i)=>({ id:'bub'+i, d: circle(x,y,r) })),
-  { id:'can',  d:'M 290 135 V 405 Q 290 432 318 432 H 482 Q 510 432 510 405 V 135 Z' },
-  { id:'label', d:'M 291 215 H 509 V 352 H 291 Z' },
-  { id:'logo', d: circle(400, 283, 48) },
-  { id:'logoIn', d: circle(400, 283, 24) },
-  { id:'straw', d:'M 418 128 L 468 44 Q 472 36 482 36 H 540 V 54 H 490 L 438 140 Z' },
-  { id:'lid', d: ellipse(400, 135, 110, 24) },
-  { id:'lidIn', d: ellipse(400, 135, 80, 14) },
-  { id:'tab', d: ellipse(372, 135, 20, 7) },
-], lines: [] };
+  { id:'bg',    d:'M 0 0 H 800 V 500 H 0 Z' },
+  { id:'table', d:'M 0 446 Q 200 430 400 442 T 800 440 V 500 H 0 Z' },
+  { id:'bub0', d: blob(170, 170, 40) }, { id:'bub1', d: blob(640, 130, 32) },
+  { id:'bub2', d: blob(660, 300, 46) }, { id:'bub3', d: blob(142, 340, 28) },
+  { id:'straw', d: shape([[420,100],[470,28],[560,28],[560,64],[492,64],[458,100]], 9) },
+  { id:'dome',  d: shape([[292,132],[312,90],[488,90],[508,132]], 24) },
+  { id:'lid',   d: shape([[248,128],[552,128],[558,160],[242,160]], 14) },
+  { id:'cup',   d: shape([[272,160],[528,160],[492,440],[308,440]], 22) },
+  { id:'label', d: shape([[287,236],[513,236],[503,340],[297,340]], 10) },
+], lines: [dot(360, 272, 18), dot(440, 272, 18), { d:'M 356 302 Q 400 334 444 302', w:8 }] };
 
+// 7. ice cream cone with a face
 const ICE = { id:'ice', name:'Ice cream', regions: [
-  { id:'bg', d:'M 0 0 H 800 V 500 H 0 Z' },
-  { id:'cone', d:'M 290 270 L 400 482 L 510 270 Z' },
-  { id:'scoop1', d: circle(400, 205, 100) },
-  { id:'scoop2', d: circle(400, 118, 66) },
-  { id:'cherry', d: circle(400, 46, 22) },
-  ...[[360,215,16,8],[440,190,16,8],[400,245,14,7],[375,110,13,7],[428,126,13,7],[345,160,12,7]].map(([x,y,rx,ry],i)=>({ id:'sp'+i, d: ellipse(x,y,rx,ry) })),
+  { id:'bg',     d:'M 0 0 H 800 V 500 H 0 Z' },
+  { id:'cone',   d: shape([[285,266],[400,480],[515,266]], 16) },
+  { id:'scoop1', d: blob(400, 212, 114, 100) },
+  { id:'scoop2', d: blob(400, 116, 82, 72) },
+  { id:'cherry', d: blob(405, 40, 24) },
+  ...[[352,106],[446,128],[330,178],[470,176]].map(([x,y],i) => ({ id:'sp'+i, d: blob(x, y, 20, 10, 8) })),
 ], lines: [
-  'M 300.5 290 L 447 390', 'M 321.4 330 L 426 430', 'M 342 370 L 405 470',
-  'M 499.5 290 L 353 390', 'M 478.6 330 L 374 430', 'M 458 370 L 395 470',
+  'M 298 290 L 447 390', 'M 320 330 L 426 430', 'M 502 290 L 353 390', 'M 480 330 L 374 430',
+  dot(362, 200, 18), dot(438, 200, 18), { d:'M 364 232 Q 400 264 436 232', w:8 },
 ] };
 
-const PICTURES = [SEDAN, SPORTS, TRUCK, BUS, ROLL, SODA, ICE];
-PICTURES.forEach(p => { p.regions.forEach(r => r.path = new Path2D(r.d)); p.linePaths = p.lines.map(l => new Path2D(l)); });
+const PICTURES = [SEDAN, RACER, TRUCK, BUS, ROLL, SODA, ICE];
+PICTURES.forEach(p => { p.regions.forEach(r => r.path = new Path2D(r.d)); p.linePaths = p.lines.map(l => ({ path: new Path2D(typeof l === 'string' ? l : l.d), w: typeof l === 'string' ? 6 : l.w })); });
 
 /* ---------- State ---------- */
 const PALETTE = ['rainbow','#ef4444','#f97316','#facc15','#22c55e','#38bdf8','#2563eb','#a855f7','#ec4899','#92400e','#1f2937','#ffffff'];
@@ -221,7 +229,7 @@ const pic = () => cur;
 /* ---------- Auto-save ----------
    Every change is written to localStorage right away (and again when the page is hidden/closed),
    one entry per picture. The last picture opened is remembered too. */
-const KEY = id => 'kc2-' + id;
+const KEY = id => 'kc3-' + id;
 function readState(id) { try { const d = JSON.parse(localStorage.getItem(KEY(id))); if (d) return { f: d.f || {}, s: d.s || [] }; } catch(e){} return { f:{}, s:[] }; }
 let toastT = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 900); }
@@ -261,10 +269,9 @@ function drawPicture(c, scale, p, st) {
     }
   }
   // 3. outlines
-  c.strokeStyle = '#1f2937'; c.lineWidth = 5;
+  c.strokeStyle = '#1f2937'; c.lineWidth = 7;
   for (const r of p.regions) c.stroke(r.path);
-  c.lineWidth = 4;
-  for (const l of p.linePaths) c.stroke(l);
+  for (const l of p.linePaths) { c.lineWidth = l.w; c.stroke(l.path); }
 }
 function drawScene(c, scale, withParticles = true) {
   drawPicture(c, scale, cur, { f: fills, s: strokes });
