@@ -4,37 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#fff7e6">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Color the Car! – Kids Coloring Game</title>
 <style>
   :root { --bg:#fff7e6; --ink:#1f2937; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; background:var(--bg); font-family:"Trebuchet MS","Comic Sans MS",system-ui,sans-serif; color:var(--ink); }
-  body { display:flex; flex-direction:column; align-items:center; gap:10px; padding:10px; user-select:none; -webkit-user-select:none; overscroll-behavior:none; }
+  body { display:flex; justify-content:center; align-items:center; padding:10px; user-select:none; -webkit-user-select:none; overscroll-behavior:none; }
+  #app { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #side { display:flex; flex-direction:column; align-items:center; gap:10px; }
   h1 { margin:0; font-size:clamp(20px,4vw,30px); letter-spacing:.5px; }
-  #stage { width:min(100%, 900px, calc((100dvh - 190px) * 1.6)); min-width:280px; aspect-ratio:8/5; background:#fff; border:6px solid var(--ink); border-radius:24px; overflow:hidden; box-shadow:0 8px 0 rgba(0,0,0,.15); }
+  #stage { width:min(100vw - 20px, 900px); aspect-ratio:8/5; background:#fff; border:6px solid var(--ink); border-radius:24px; overflow:hidden; box-shadow:0 8px 0 rgba(0,0,0,.15); }
   canvas { width:100%; height:100%; display:block; touch-action:none; cursor:pointer; }
   .bar { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width:900px; }
   .swatch { width:clamp(40px,8vw,56px); aspect-ratio:1; border-radius:50%; border:4px solid var(--ink); cursor:pointer; padding:0; box-shadow:0 4px 0 rgba(0,0,0,.2); transition:transform .1s; font-size:22px; line-height:1; }
   .swatch:active { transform:scale(.9); }
-  .swatch[aria-pressed="true"] { transform:translateY(-6px) scale(1.15); border-color:#000; outline:4px solid #fff; box-shadow:0 0 0 8px var(--ink); }
+  .swatch[aria-pressed="true"] { transform:translateY(-4px) scale(1.12); border-color:#000; outline:3px solid #fff; box-shadow:0 0 0 6px var(--ink); }
   #rainbow { background:conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red); }
   .tool { width:clamp(44px,9vw,60px); aspect-ratio:1; border-radius:16px; border:4px solid var(--ink); background:#fff; font-size:clamp(20px,4vw,28px); cursor:pointer; box-shadow:0 4px 0 rgba(0,0,0,.2); }
   .tool:active { transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.2); }
   .tool:disabled { opacity:.35; }
   .tool[aria-pressed="true"] { background:#fde68a; }
   #pictures:empty { display:none; }
+  #rotate { display:none; position:fixed; inset:0; z-index:10; background:var(--bg); flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center; font-size:20px; }
+  #rotate .ph { font-size:90px; animation:turn 2s ease-in-out infinite; }
+  @keyframes turn { 0%,25%{transform:rotate(0)} 75%,100%{transform:rotate(-90deg)} }
+
+  /* LANDSCAPE (the default way to play): big canvas on the left, colors + tools on the right */
+  @media (orientation:landscape) {
+    #app { flex-direction:row; align-items:center; gap:12px; }
+    #stage { width:min(100vw - 250px, (100dvh - 24px) * 1.6, 1100px); }
+    #side { width:220px; gap:8px; }
+    #side h1 { font-size:20px; }
+    #side .bar { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; justify-items:center; width:100%; }
+    #side .swatch { width:min(48px, 11vh); }
+    #side .tool { width:min(48px, 11vh); font-size:min(24px, 5vh); }
+  }
+  /* Phones/tablets held upright: ask to turn the device */
+  @media (orientation:portrait) and (pointer:coarse) {
+    #app { display:none; }
+    #rotate { display:flex; }
+  }
 </style>
 </head>
 <body>
-  <h1>🎨 Color the Car!</h1>
-  <div id="pictures" class="bar" role="tablist" aria-label="Pictures"></div>
-  <div id="stage"><canvas id="c" aria-label="Coloring canvas: tap a part to color it"></canvas></div>
-  <div id="palette" class="bar" role="group" aria-label="Colors"></div>
-  <div class="bar" role="group" aria-label="Tools">
-    <button class="tool" id="undo" aria-label="Undo" title="Undo">↩️</button>
-    <button class="tool" id="clear" aria-label="Start over" title="Start over">🗑️</button>
-    <button class="tool" id="save" aria-label="Save picture" title="Save picture">💾</button>
-    <button class="tool" id="sound" aria-label="Sound" title="Sound" aria-pressed="true">🔊</button>
+  <div id="rotate"><div class="ph">📱</div><div>Turn your device sideways<br>to color!</div></div>
+  <div id="app">
+    <div id="stage"><canvas id="c" aria-label="Coloring canvas: tap a part to color it"></canvas></div>
+    <div id="side">
+      <h1>🎨 Color the Car!</h1>
+      <div id="pictures" class="bar" role="tablist" aria-label="Pictures"></div>
+      <div id="palette" class="bar" role="group" aria-label="Colors"></div>
+      <div class="bar" role="group" aria-label="Tools">
+        <button class="tool" id="undo" aria-label="Undo" title="Undo">↩️</button>
+        <button class="tool" id="clear" aria-label="Start over" title="Start over">🗑️</button>
+        <button class="tool" id="save" aria-label="Save picture" title="Save picture">💾</button>
+        <button class="tool" id="sound" aria-label="Sound" title="Sound" aria-pressed="true">🔊</button>
+      </div>
+    </div>
   </div>
 
 <script>
@@ -158,6 +185,7 @@ function regionAt(x, y) {
 }
 canvas.addEventListener('pointerdown', e => {
   e.preventDefault();
+  tryLandscape();
   const rect = canvas.getBoundingClientRect();
   const x = (e.clientX - rect.left) / rect.width * W, y = (e.clientY - rect.top) / rect.height * H;
   const r = regionAt(x, y);
@@ -223,7 +251,10 @@ $('#save').onclick = () => {
   pop(800, .1);
 };
 
+// Browsers only allow a hard orientation lock in fullscreen/installed mode, so try quietly; the rotate screen covers the rest.
+function tryLandscape() { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(()=>{}); } catch(e){} }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 buildPalette(); buildPictures(); load(); updateUndo(); resize();
 </script>
 </body>

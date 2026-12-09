@@ -1,0 +1,9 @@
+{
+  "name": "Color the Car!",
+  "short_name": "Coloring",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#fff7e6",
+  "theme_color": "#fff7e6"
+}
